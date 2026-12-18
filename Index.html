@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Red vs Blue: Prism Core</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Red vs Blue arena"></canvas>
+
+  <!-- Live HUD -->
+  <header id="hud" class="hud hidden">
+    <div class="hud-score">
+      <span class="team-pill red">RED <strong id="score-red">0</strong></span>
+      <span id="match-timer" class="timer">03:00</span>
+      <span class="team-pill blue"><strong id="score-blue">0</strong> BLUE</span>
+    </div>
+    <div class="hud-right">
+      <span id="status-badge" class="badge">SOLO</span>
+      <span id="ai-badge" class="badge ai-auto">AI: AUTO</span>
+      <button id="btn-touch-toggle" class="icon-btn" title="Toggle touch controls">Touch</button>
+      <button id="btn-mute" class="icon-btn" title="Toggle sound">SFX</button>
+      <button id="btn-ollama-open" class="icon-btn" title="Ollama settings">Ollama</button>
+      <button id="btn-invite" class="icon-btn" title="Copy room link">Invite</button>
+      <button id="btn-leave" class="icon-btn danger" title="Return to lobby">Lobby</button>
+    </div>
+  </header>
+
+  <div id="feed" class="feed hidden" aria-live="polite"></div>
+
+  <!-- Multi-touch Virtual Controls -->
+  <div id="touch-layer" class="touch-layer hidden" aria-hidden="true">
+    <div id="joy-move" class="joystick joy-left">
+      <div class="joy-knob" id="joy-move-knob"></div>
+      <span class="joy-label">MOVE</span>
+    </div>
+    <div class="touch-right-cluster">
+      <button id="btn-touch-dash" class="dash-btn" type="button">DASH</button>
+      <div id="joy-aim" class="joystick joy-right">
+        <div class="joy-knob" id="joy-aim-knob"></div>
+        <span class="joy-label">AIM / FIRE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lobby Overlay -->
+  <main id="lobby" class="overlay">
+    <div class="panel lobby-panel">
+      <div class="title-mark">
+        <span class="accent-red">RED</span>
+        <span class="vs">VS</span>
+        <span class="accent-blue">BLUE</span>
+      </div>
+      <p class="subtitle">Prism Core &bull; Capture the Flag Arena</p>
+
+      <div class="form-grid">
+        <label>
+          Callsign
+          <input id="input-name" type="text" maxlength="14" placeholder="Pilot" value="Pilot" />
+        </label>
+        <label>
+          Room Code
+          <input id="input-room" type="text" maxlength="20" placeholder="arena-1" value="arena-1" />
+        </label>
+        <label>
+          Team
+          <select id="input-team">
+            <option value="auto">Auto Balance</option>
+            <option value="red">Red Team</option>
+            <option value="blue">Blue Team</option>
+          </select>
+        </label>
+        <label>
+          Match Size
+          <select id="input-size">
+            <option value="2">2 vs 2</option>
+            <option value="3" selected>3 vs 3</option>
+            <option value="4">4 vs 4</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-play" class="primary-btn">Play Match</button>
+        <button id="btn-watch" class="secondary-btn">Watch Bots (0 Players)</button>
+      </div>
+
+      <div class="btn-row compact">
+        <button id="btn-lobby-ollama" class="ghost-btn">Configure Ollama Bots</button>
+      </div>
+
+      <p class="controls-hint">
+        Desktop: <strong>WASD / Arrows</strong> move &bull; <strong>Mouse</strong> aim &amp; click fire &bull; <strong>Space</strong> dash<br />
+        Touchscreen: Left stick move &bull; Right stick aim &amp; auto-fire &bull; <strong>DASH</strong> button
+      </p>
+      <p id="lobby-status" class="status-line"></p>
+    </div>
+  </main>
+
+  <!-- Victory Overlay -->
+  <section id="victory" class="overlay hidden">
+    <div class="panel victory-panel">
+      <h2 id="victory-title">RED TEAM WINS</h2>
+      <p id="victory-score" class="victory-score">3 - 1</p>
+      <div id="scoreboard" class="scoreboard"></div>
+      <div class="btn-row">
+        <button id="btn-rematch" class="primary-btn">Play Again</button>
+        <button id="btn-victory-lobby" class="secondary-btn">Lobby</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ollama Settings Modal -->
+  <section id="ollama-modal" class="overlay hidden">
+    <div class="panel modal-panel">
+      <h3>Ollama Bot Commander</h3>
+      <p class="small-copy">
+        Empty player slots are filled by bots. Connect a local Ollama server so bots receive dynamic tactical roles and radio callouts from an LLM.
+      </p>
+
+      <label>
+        Ollama Endpoint
+        <input id="ollama-url" type="url" value="http://localhost:11434" />
+      </label>
+
+      <label>
+        Model
+        <div class="inline-row">
+          <select id="ollama-model">
+            <option value="llama3.2:3b">llama3.2:3b (fast)</option>
+            <option value="llama3.2:1b">llama3.2:1b (ultra-light)</option>
+            <option value="phi4-mini">phi4-mini (3.8B)</option>
+            <option value="gemma4:e2b">gemma4:e2b</option>
+          </select>
+          <button id="btn-ollama-connect" class="secondary-btn" type="button">Connect</button>
+        </div>
+      </label>
+
+      <label class="checkbox-row">
+        <input id="ollama-enabled" type="checkbox" checked />
+        Use Ollama when connected (auto-fallback to built-in AI otherwise)
+      </label>
+
+      <p id="ollama-status" class="status-line">Not connected &mdash; using built-in tactical AI.</p>
+      <pre id="ollama-cors-tip" class="code-tip"></pre>
+
+      <div class="btn-row">
+        <button id="btn-ollama-close" class="primary-btn" type="button">Done</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
